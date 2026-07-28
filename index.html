@@ -19,21 +19,8 @@
   --shadow:0 1px 2px rgba(20,24,30,.05), 0 4px 14px rgba(20,24,30,.06);
   --r-sm:6px; --r-md:10px;
 }
-@media (prefers-color-scheme:dark){
-  :root{
-    --ink:#e8eaed;        --ink-2:#c2c7cf;        --muted:#8b919b;
-    --paper:#16171b;      --surface:#1e2025;      --surface-2:#24262c;
-    --line:#2d3036;       --line-strong:#3c4048;
-    --accent:#e2495a;     --accent-deep:#ffb0b8;  --accent-soft:#3a1a1d;
-    --info:#5b8def;       --info-soft:#182338;
-
-    --rank-xs:#8B6FE0; --rank-xs-bg:#241d38;
-    --rank-tot:#22A66B; --rank-tot-bg:#122a1e;
-    --rank-ht:#3B7DDB;  --rank-ht-bg:#14202f;
-    --rank-kh:#E0555A;  --rank-kh-bg:#361419;
-    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 20px rgba(0,0,0,.35);
-  }
-}
+/* Giao diện khoá cố định ở chế độ sáng — không tự đổi theo prefers-color-scheme của máy người xem,
+   để đảm bảo khi chia sẻ, ai mở cũng thấy đúng một giao diện. */
 :root[data-theme="dark"]{
   --ink:#e8eaed;        --ink-2:#c2c7cf;        --muted:#8b919b;
   --paper:#16171b;      --surface:#1e2025;      --surface-2:#24262c;
@@ -74,7 +61,6 @@ button,select,input{font-family:inherit;color:inherit}
 
 /* ============ SIDEBAR ============ */
 .rail{width:236px;flex:0 0 236px;background:#163b64;color:var(--paper);display:flex;flex-direction:column;height:100%;overflow:hidden}
-@media(prefers-color-scheme:dark){.rail{background:#0f2b4a}}
 :root[data-theme="dark"] .rail{background:#0f2b4a}
 :root[data-theme="light"] .rail{background:#163b64}
 .rail-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
