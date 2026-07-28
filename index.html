@@ -373,6 +373,25 @@ ul.bullets li:last-child{margin-bottom:0}
         </div>
 
         <div class="section">
+          <div class="card">
+            <div class="card-hd">
+              <span class="card-hd-t">So sánh công chức quản lý</span>
+              <span class="card-hd-s" id="leaderCompareNote"></span>
+            </div>
+            <div class="card-bd">
+              <div style="display:flex;gap:8px;margin-bottom:12px">
+                <button class="rpt-tab-btn" onclick="setAllLeaderChecks(true)" style="padding:5px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer;font-family:inherit">Chọn tất cả</button>
+                <button onclick="setAllLeaderChecks(false)" style="padding:5px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer;font-family:inherit">Bỏ chọn tất cả</button>
+              </div>
+              <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start">
+                <div id="leaderCheckList" style="max-height:360px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r-sm);padding:8px"></div>
+                <div id="leaderCompareChart" style="max-height:360px;overflow-y:auto;padding-right:6px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
           <div class="filters">
             <label for="deptFilter">Đơn vị</label>
             <select class="select" id="deptFilter" onchange="renderDeptPage()"></select>
@@ -408,7 +427,6 @@ ul.bullets li:last-child{margin-bottom:0}
         <div class="section">
           <div class="section-eyebrow">Hồ sơ cá nhân</div>
           <h1 class="section-title">Chi tiết đánh giá nhân sự</h1>
-          <p class="section-desc">Hồ sơ điểm theo từng tiêu chí, so với trung bình đơn vị, và diễn biến điểm theo tháng của từng công chức.</p>
         </div>
         <div class="card">
           <div class="card-bd" id="personDetail"></div>
@@ -703,10 +721,8 @@ function renderOverview(){
   // score histogram — số lượng theo mức điểm đạt được
   const bins = [
     {label:'Dưới 50', lo:0, hi:50, cls:'kh'},
-    {label:'50 – 59', lo:50, hi:60, cls:'ht'},
-    {label:'60 – 69', lo:60, hi:70, cls:'ht'},
-    {label:'70 – 79', lo:70, hi:80, cls:'tot'},
-    {label:'80 – 89', lo:80, hi:90, cls:'tot'},
+    {label:'50 – 70', lo:50, hi:70, cls:'ht'},
+    {label:'70 – 90', lo:70, hi:90, cls:'tot'},
     {label:'90 – 100', lo:90, hi:100.01, cls:'xs'},
   ];
   const binCounts = bins.map(b=>results.filter(r=>r.total>=b.lo && r.total<b.hi).length);
@@ -738,6 +754,52 @@ function renderOverview(){
   </tr>`;
   $('rankTcTable').innerHTML = topTc.map((d,i)=>rankRow(i,d.dept,d.tcAvg,30)).join('');
   $('rankInnovTable').innerHTML = topInnov.map((d,i)=>rankRow(i,d.dept,d.innovAvg,10)).join('');
+
+  renderLeaderCompareChart();
+}
+
+// ============================================================
+// LEADER COMPARISON — chọn & so sánh công chức giữ chức vụ lãnh đạo, quản lý
+// ============================================================
+const LEADER_INDICES = EMPLOYEES.map((e,i)=>i).filter(i=>EMPLOYEES[i].type==='leader');
+// mặc định chỉ chọn 10 người có điểm cao nhất, tránh hiển thị danh sách quá dài
+const leaderChecked = new Set(
+  [...LEADER_INDICES].sort((a,b)=>calc(EMPLOYEES[b]).total-calc(EMPLOYEES[a]).total).slice(0,10)
+);
+
+function populateLeaderCheckList(){
+  $('leaderCheckList').innerHTML = LEADER_INDICES.map(i=>{
+    const e = EMPLOYEES[i];
+    return `<label style="display:flex;align-items:flex-start;gap:7px;padding:5px 4px;cursor:pointer;font-size:11.5px;line-height:1.35">
+      <input type="checkbox" data-idx="${i}" ${leaderChecked.has(i)?'checked':''} onchange="toggleLeaderCheck(${i}, this.checked)" style="margin-top:2px">
+      <span><b>${e.name}</b><br><span style="color:var(--muted)">${e.dept} · ${e.position}</span></span>
+    </label>`;
+  }).join('');
+}
+function toggleLeaderCheck(i, checked){
+  if(checked) leaderChecked.add(i); else leaderChecked.delete(i);
+  renderLeaderCompareChart();
+}
+function setAllLeaderChecks(on){
+  LEADER_INDICES.forEach(i=> on ? leaderChecked.add(i) : leaderChecked.delete(i));
+  populateLeaderCheckList();
+  renderLeaderCompareChart();
+}
+function renderLeaderCompareChart(){
+  const selected = LEADER_INDICES.filter(i=>leaderChecked.has(i))
+    .map(i=>({i, e:EMPLOYEES[i], r:calcAtMonth(EMPLOYEES[i], selectedMonth)}))
+    .sort((a,b)=>b.r.total-a.r.total);
+  $('leaderCompareNote').textContent = `${selected.length}/${LEADER_INDICES.length} người · Tháng ${selectedMonth}`;
+  if(!selected.length){
+    $('leaderCompareChart').innerHTML = `<div style="font-size:12.5px;color:var(--muted)">Chưa chọn cán bộ quản lý nào để so sánh.</div>`;
+    return;
+  }
+  $('leaderCompareChart').innerHTML = selected.map(({i,e,r})=>`
+    <div class="barrow" style="grid-template-columns:210px 1fr 84px;cursor:pointer" onclick="goToPerson(${i})">
+      <div class="barrow-lbl" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${e.name} · ${e.dept}">${e.name}<span style="color:var(--muted);font-weight:400"> · ${e.dept}</span></div>
+      <div class="barrow-track"><div class="barrow-fill" style="width:${Math.max(0,Math.min(100,r.total)).toFixed(0)}%;background:var(--rank-${r.rankClass})"></div></div>
+      <div class="barrow-val"><b>${fmt(r.total)}</b></div>
+    </div>`).join('');
 }
 
 // ============================================================
@@ -917,9 +979,10 @@ function hashCode(str){ let h=0; for(let i=0;i<str.length;i++) h = (h*31 + str.c
 function avatarColor(name){ return `hsl(${hashCode(name)%360} 40% 38%)`; }
 function initialsOf(name){ const p = name.trim().split(/\s+/); return (p[0][0]+p[p.length-1][0]).toUpperCase(); }
 
-// ---- Radar chart — all criteria normalised to a 0–100 scale ----
-const RADAR_DIMS_STAFF  = ['i','ii','iii','a','b','c'];
-const RADAR_DIMS_LEADER = ['i','ii','iii','a','b','c','d','đ','e'];
+// ---- Radar charts — 2 biểu đồ riêng: tiêu chí chung (30đ) và kết quả nhiệm vụ (70đ) ----
+const RADAR_DIMS_CHUNG = ['i','ii','iii'];
+const RADAR_DIMS_KPI_STAFF  = ['a','b','c'];
+const RADAR_DIMS_KPI_LEADER = ['a','b','c','d','đ','e'];
 const RADAR_LABELS = {
   i:'Phẩm chất, đạo đức', ii:'Chuyên môn, trách nhiệm', iii:'Đổi mới, sáng tạo',
   a:'Số lượng (a)', b:'Chất lượng (b)', c:'Tiến độ (c)',
@@ -936,8 +999,10 @@ const TASK_STATUS_STYLE = {
   'Chưa đạt chất lượng': {bg:'var(--rank-kh-bg)', fg:'var(--rank-kh)'},
 };
 
-function buildRadar(labels, empVals, refVals){
-  const N=labels.length, W=300, H=280, cx=W/2, cy=138, R=100;
+function buildRadar(labels, empVals, refVals, opts){
+  opts = opts || {};
+  const N=labels.length, W=opts.W||300, H=opts.H||280, R=opts.R||100;
+  const cx=W/2, cy=opts.cy!=null?opts.cy:(H*0.49);
   const clampPct = v => Math.max(0, Math.min(100, v));
   const angleFor = i => -Math.PI/2 + i*(2*Math.PI/N);
   const ptFor = (i,pct) => { const a=angleFor(i), r=R*(clampPct(pct)/100); return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; };
@@ -960,9 +1025,10 @@ function buildRadar(labels, empVals, refVals){
     const a = angleFor(i), cosA = Math.cos(a);
     const lx = cx+(R+16)*cosA, ly = cy+(R+16)*Math.sin(a);
     const anchor = cosA>0.25 ? 'start' : (cosA<-0.25 ? 'end' : 'middle');
-    return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="9.5" fill="var(--ink-2)">${lbl}</text>`;
+    return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="12.5" font-weight="600" fill="var(--ink-2)">${lbl}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="240" role="img" aria-label="Radar tiêu chí đánh giá">
+  const dispH = opts.dispH || 240;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${dispH}" role="img" aria-label="Radar tiêu chí đánh giá">
     ${ringPolys}${axisLines}
     <polygon points="${refPts}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>
     <polygon points="${empPts}" fill="var(--info)" fill-opacity=".18" stroke="var(--info)" stroke-width="2"/>
@@ -990,14 +1056,18 @@ function showPerson(idx){
   const strengths = e.strengths.map(s=>`<li>${s}</li>`).join('');
   const notes = e.notes.map(s=>`<li>${s}</li>`).join('');
 
-  const radarDims = e.type==='leader' ? RADAR_DIMS_LEADER : RADAR_DIMS_STAFF;
-  const radarLabels = radarDims.map(k=>RADAR_LABELS[k]);
   const radarPeers = EMPLOYEES.filter(x=>x.dept===e.dept && x.type===e.type);
-  const radarRef = radarDims.map(k=>{
-    const vals = radarPeers.map(p=>getAxisVal(p,k));
-    return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : 0;
-  });
-  const radarEmp = radarDims.map(k=>getAxisVal(e,k));
+  const buildRadarSeries = dims => {
+    const labels = dims.map(k=>RADAR_LABELS[k]);
+    const ref = dims.map(k=>{
+      const vals = radarPeers.map(p=>getAxisVal(p,k));
+      return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : 0;
+    });
+    const emp = dims.map(k=>getAxisVal(e,k));
+    return {labels, ref, emp};
+  };
+  const radarChung = buildRadarSeries(RADAR_DIMS_CHUNG);
+  const radarKpi = buildRadarSeries(e.type==='leader' ? RADAR_DIMS_KPI_LEADER : RADAR_DIMS_KPI_STAFF);
 
   const incomeCoef = INCOME_COEF[r.rank];
   const curMonthVal = e.monthly[e.monthly.length-1];
@@ -1028,12 +1098,20 @@ function showPerson(idx){
 
     <div class="score-summary">
       <div class="ss-radar">
-        <div class="ss-radar-title">Tiêu chí đánh giá so với đơn vị</div>
+        <div class="ss-radar-title">Tiêu chí chung — 30 điểm</div>
         <div class="radar-legend">
           <span><i class="solid"></i>Cá nhân</span>
           <span><i class="ref"></i>Trung bình đơn vị</span>
         </div>
-        ${buildRadar(radarLabels, radarEmp, radarRef)}
+        ${buildRadar(radarChung.labels, radarChung.emp, radarChung.ref, {W:300,H:260,R:82,dispH:220})}
+      </div>
+      <div class="ss-radar">
+        <div class="ss-radar-title">Kết quả nhiệm vụ — 70 điểm</div>
+        <div class="radar-legend">
+          <span><i class="solid"></i>Cá nhân</span>
+          <span><i class="ref"></i>Trung bình đơn vị</span>
+        </div>
+        ${buildRadar(radarKpi.labels, radarKpi.emp, radarKpi.ref, {W:300,H:260,R:82,dispH:220})}
       </div>
       <div class="ss-overall">
         <div class="ss-overall-lbl">Kết quả tổng thể</div>
@@ -1129,6 +1207,7 @@ function showPerson(idx){
 populateDeptFilter();
 populatePersonPicker();
 populateMonthPicker();
+populateLeaderCheckList();
 renderOverview();
 renderDeptPage();
 </script>
